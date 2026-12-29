@@ -1,0 +1,171 @@
+/* ===== 墨屿 · 版式重构层 =====
+   目标：三端各自成立，而不是一套布局硬缩。
+   ≤640 手机 / 641–1100 平板 / >1100 桌面
+   仅覆盖布局与质感，不改任何 DOM 结构与事件。 */
+
+/* ---------- 0. 基础：统一间距与字号阶梯 ---------- */
+html, body { -webkit-font-smoothing: antialiased; }
+
+.wrap {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 34px 40px 72px;
+  box-sizing: border-box;
+}
+
+/* 卡片统一质感：更薄边、更柔阴影、抬升更克制 */
+.bk-card, .pg-panel, .sw-card, .idea-card, .stat-card {
+  border-radius: var(--r2);
+  box-shadow: none;
+  transition: transform .28s var(--ease), box-shadow .28s var(--ease), border-color .28s;
+}
+.bk-card:hover, .pg-panel:hover { box-shadow: var(--shadow2); }
+
+/* ---------- 1. 顶栏：三段式，导航永不换行 ---------- */
+.topbar {
+  height: 76px;
+  gap: 14px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+/* 品牌色细线，替代厚重分割 */
+.topbar::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand) 42%, transparent) 22%, color-mix(in srgb, var(--brand) 42%, transparent) 78%, transparent);
+  pointer-events: none;
+}
+.brand { min-width: 168px; flex: none; }
+.brand-logo { width: 40px; height: 40px; border-radius: 14px; }
+
+/* 关键修复：导航文字不许竖排 */
+.navtabs { flex: none; gap: 2px; padding: 4px; }
+.navtab { padding: 9px 16px; font-size: 13px; white-space: nowrap; }
+.navtab span { white-space: nowrap; display: inline-block; }
+.navtab:hover { background: var(--surface); }
+
+.topbar .grow { flex: 1 1 auto; min-width: 8px; }
+
+/* 搜索框自适应，不再固定 240 硬挤 */
+.searchbox { width: auto; flex: 0 1 300px; min-width: 168px; max-width: 300px; }
+.searchbox input { width: 100%; }
+
+/* 工具按钮收紧成一组 */
+.topbar .iconbtn { flex: none; }
+#pomoBtn { margin-left: 2px; }
+
+/* 顶栏右侧资源最多，压缩它们的占位 */
+.sync-status { flex: none; max-width: 132px; }
+.goal-chip { flex: none; }
+
+/* ---------- 2. 桌面 >1100 ---------- */
+@media (min-width: 1101px) {
+  .wrap { padding: 36px 44px 76px; }
+  .shelf-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  /* 工具组之间加一道极淡竖线，视觉分组 */
+  #pomoBtn { position: relative; }
+  #pomoBtn::before {
+    content: ""; position: absolute; left: -9px; top: 50%; transform: translateY(-50%);
+    width: 1px; height: 20px; background: var(--line);
+  }
+}
+
+/* ---------- 3. 平板 641–1100 ---------- */
+@media (min-width: 641px) and (max-width: 1100px) {
+  .topbar { height: 68px; gap: 8px; padding: 0 16px; }
+  .brand { min-width: auto; }
+  .brand-txt small { display: none; }
+  .navtabs { padding: 3px; gap: 0; }
+  .navtab { padding: 8px 11px; font-size: 12.5px; gap: 5px; }
+  .navtab svg { width: 15px; height: 15px; }
+  .searchbox { flex: 0 1 200px; min-width: 130px; }
+  /* 低频操作让位，避免挤爆 */
+  .topbar .iconbtn.opt { display: none; }
+  .goal-chip { display: none; }
+  .wrap { padding: 26px 24px 64px; }
+  .shelf-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+}
+
+/* ---------- 4. 手机 ≤640 ---------- */
+@media (max-width: 640px) {
+  .topbar {
+    height: 58px;
+    padding: 0 14px;
+    gap: 8px;
+    background: color-mix(in srgb, var(--bg) 92%, var(--surface));
+  }
+  .brand-logo { width: 34px; height: 34px; border-radius: 12px; }
+  .brand-txt strong { font-size: 15px; }
+  .brand-txt small { display: none; }
+  .brand { min-width: auto; }
+
+  /* 手机顶栏只留：搜索 + 灵感 + 更多（其余进「我的」） */
+  .navtabs, #pomoBtn, .topbar .iconbtn.opt, .goal-chip,
+  .sync-status, .side-toggle, .panel-toggle, #themeBtn { display: none !important; }
+  .searchbox { flex: 1 1 auto; max-width: none; min-width: 0; }
+  .searchbox input { font-size: 13px; }
+
+  .wrap { padding: 18px 16px 96px; }
+  .shelf-grid { grid-template-columns: 1fr; gap: 12px; }
+
+  /* 底部 dock：给安全区留位，抬高一点更稳 */
+  .shelf-tabs {
+    height: calc(62px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(24px) saturate(1.4);
+    border-top: 1px solid var(--line);
+  }
+  .shelf-tabs > button { font-size: 10.5px; gap: 4px; }
+
+  /* FAB 必须站在 dock 之上，不再压导航 */
+  .fab.shelf-fab,
+  body.on-shelf .fab.shelf-fab {
+    right: 16px !important;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px) + 16px) !important;
+    width: 54px; height: 54px;
+    box-shadow: 0 10px 26px rgba(91, 108, 249, .42);
+  }
+
+  /* 提示条抬到 dock 上方，别遮内容也别压导航 */
+  .toast-stack,
+  body.on-shelf .toast-stack,
+  body.tabbed .toast-stack {
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px) + 14px) !important;
+    left: 14px !important; right: 14px !important;
+    transform: none !important;
+  }
+  .toast { font-size: 12.5px; border-radius: 14px; padding: 11px 14px; }
+
+  /* 手机卡片：紧凑但不局促 */
+  .bk-card { padding: 13px; gap: 13px; border-radius: 20px; margin: 0; }
+  .bk-card .cover, .bk-card > div:first-child { border-radius: 14px; }
+
+  body.on-shelf #view-shelf .wrap { padding: 18px 16px 96px; }
+  body.on-book .toast-stack { bottom: calc(62px + env(safe-area-inset-bottom, 0px) + 14px) !important; }
+}
+
+/* ---------- 5. 极窄屏 ≤380 ---------- */
+@media (max-width: 380px) {
+  .wrap { padding: 16px 12px 96px; }
+  .topbar { padding: 0 10px; }
+  .navtab { padding: 8px 9px; }
+}
+
+/* ---------- 6. 写作页：让正文成为主角 ---------- */
+.editor-col { max-width: var(--edit-width, 820px); }
+@media (min-width: 1101px) {
+  /* 桌面写作时两侧留白更从容，正文不贴边 */
+  body.on-write .editor-col { padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 640px) {
+  body.on-write .topbar { height: 52px; }
+}
+
+/* ---------- 7. 触控目标下限（移动端可点性） ---------- */
+@media (max-width: 640px) {
+  .iconbtn, .navtab, .shelf-tabs > button { min-height: 40px; }
+  button, [data-act] { -webkit-tap-highlight-color: transparent; }
+}
