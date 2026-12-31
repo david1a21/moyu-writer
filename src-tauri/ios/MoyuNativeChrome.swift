@@ -84,11 +84,14 @@ final class MoyuNativeChrome: NSObject {
     private var topHeight: NSLayoutConstraint?
     private var bottomHeight: NSLayoutConstraint?
     private var titleLabel: UILabel?
+    private var backButton: UIButton?
+    private var moreButton: UIButton?
     private var tabItems: [MoyuTabItem] = []
     private var timer: Timer?
     private var installed = false
     private var lastView = ""
     private var lastTheme = ""
+    private var lastChapter = ""
     private var lastReport = ""
 
     @objc static func boot() {
@@ -208,9 +211,15 @@ final class MoyuNativeChrome: NSObject {
             row.heightAnchor.constraint(equalToConstant: 46)
         ])
 
+        let back = makeIconButton("chevron.left", action: #selector(onBack))
+        back.isHidden = true
+        backButton = back
+        row.addArrangedSubview(back)
+
         let title = UILabel()
-        title.font = UIFont.systemFont(ofSize: 18, weight: .bold)
+        title.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
         title.text = "墨屿"
+        title.lineBreakMode = .byTruncatingTail
         titleLabel = title
         row.addArrangedSubview(title)
 
@@ -221,7 +230,8 @@ final class MoyuNativeChrome: NSObject {
         row.addArrangedSubview(makeIconButton("magnifyingglass", action: #selector(onSearch)))
         let more = makeIconButton("ellipsis", action: #selector(onNoop))
         more.showsMenuAsPrimaryAction = true
-        more.menu = buildMenu()
+        more.menu = buildMenu(for: "shelf")
+        moreButton = more
         row.addArrangedSubview(more)
 
         // ---- 底栏 ----
@@ -285,7 +295,35 @@ final class MoyuNativeChrome: NSObject {
         return b
     }
 
-    private func buildMenu() -> UIMenu {
+    private func buildMenu(for view: String) -> UIMenu {
+        if view == "write" {
+            let back = UIAction(title: "返回目录", image: UIImage(systemName: "chevron.left")) { [weak self] _ in
+                self?.go("book")
+            }
+            let side = UIAction(title: "章节目录", image: UIImage(systemName: "list.bullet")) { [weak self] _ in
+                self?.clickAct("toggle-side")
+            }
+            let ink = UIAction(title: "调墨盘", image: UIImage(systemName: "paintpalette")) { [weak self] _ in
+                self?.clickAct("ink-dock")
+            }
+            let target = UIAction(title: "本章目标", image: UIImage(systemName: "scope")) { [weak self] _ in
+                self?.clickAct("ch-target")
+            }
+            let find = UIAction(title: "查找替换", image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
+                self?.clickSel("[data-act='tool'][data-t='find']")
+            }
+            let preview = UIAction(title: "预览", image: UIImage(systemName: "eye")) { [weak self] _ in
+                self?.clickSel("[data-act='tool'][data-t='preview']")
+            }
+            let mo = UIAction(title: "墨令", image: UIImage(systemName: "sparkles")) { [weak self] _ in
+                self?.clickAct("mo-trigger")
+            }
+            let cmd = UIAction(title: "全部功能", image: UIImage(systemName: "square.grid.2x2")) { [weak self] _ in
+                self?.clickAct("command")
+            }
+            return UIMenu(title: "", children: [back, side, ink, target, find, preview, mo, cmd])
+        }
+
         let search = UIAction(title: "搜索", image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in
             self?.eval("window.__moyuSearch && window.__moyuSearch()")
         }
@@ -341,19 +379,23 @@ final class MoyuNativeChrome: NSObject {
 
     private func poll() {
         guard let w = web else { return }
-        let js = "(window.__moyuView||'')+'|'+(document.documentElement.getAttribute('data-theme')||'night')"
+        let js = "(window.__moyuView||'')+'|'+(document.documentElement.getAttribute('data-theme')||'night')+'|'+(window.__moyuTitle||'')"
         w.evaluateJavaScript(js) { [weak self] res, _ in
             guard let self = self, let raw = res as? String else { return }
             let parts = raw.components(separatedBy: "|")
             let v = parts.count > 0 ? parts[0] : ""
             let theme = parts.count > 1 ? parts[1] : ""
+            let chapTitle = parts.count > 2 ? parts[2] : ""
             if !theme.isEmpty && theme != self.lastTheme {
                 self.lastTheme = theme
                 self.applyTheme(theme)
             }
             if !v.isEmpty && v != self.lastView {
                 self.lastView = v
-                self.applyView(v)
+                self.applyView(v, chapter: chapTitle)
+            } else if v == "write" && !chapTitle.isEmpty && chapTitle != self.lastChapter {
+                self.lastChapter = chapTitle
+                if let t = self.titleLabel, t.text != chapTitle { t.text = chapTitle }
             }
         }
     }
@@ -371,7 +413,7 @@ final class MoyuNativeChrome: NSObject {
         NSLog("[MoyuChrome] theme = %@", theme)
     }
 
-    private func applyView(_ v: String) {
+    private func applyView(_ v: String, chapter: String = "") {
         let titles: [String: String] = [
             "shelf": "墨屿 · 书架",
             "write": "写作",
@@ -382,9 +424,17 @@ final class MoyuNativeChrome: NSObject {
             "sync": "同步",
             "book": "作品"
         ]
-        titleLabel?.text = titles[v] ?? "墨屿"
-        // 写作页底部交给网页自己的标点栏，原生底栏让位
-        bottomBar?.isHidden = (v == "write")
+        let isWrite = (v == "write")
+        if isWrite && !chapter.isEmpty {
+            titleLabel?.text = chapter
+            lastChapter = chapter
+        } else {
+            titleLabel?.text = titles[v] ?? "墨屿"
+        }
+        // 写作页：返回按钮出现，顶栏收成一条；底栏让给网页标点栏
+        backButton?.isHidden = !isWrite
+        moreButton?.menu = buildMenu(for: v)
+        bottomBar?.isHidden = isWrite
         let mapped: String
         if v == "book" { mapped = "shelf" }
         else if v == "world" || v == "sync" { mapped = "" }
@@ -407,7 +457,11 @@ final class MoyuNativeChrome: NSObject {
     }
 
     private func clickAct(_ act: String) {
-        eval("var e=document.querySelector(\"[data-act='" + act + "']\"); if(e){e.click();}")
+        clickSel("[data-act='" + act + "']")
+    }
+
+    private func clickSel(_ selector: String) {
+        eval("var e=document.querySelector('" + selector + "'); if(e){e.click();}")
     }
 
     // MARK: 事件
@@ -415,6 +469,10 @@ final class MoyuNativeChrome: NSObject {
     @objc private func onTab(_ sender: UIControl) {
         guard let item = sender as? MoyuTabItem else { return }
         go(item.key)
+    }
+
+    @objc private func onBack() {
+        go("book")
     }
 
     @objc private func onSearch() {
