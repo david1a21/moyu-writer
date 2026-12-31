@@ -78,13 +78,4 @@ workflows:
           ls -lh "$OUT"
 
     artifacts:
-      - Inkwell-iOS-unsigned.ipa
-      - src-tauri/gen/apple/Inkwell-iOS-unsigned.ipa
-
-    publishing:
-      email:
-        recipients:
-          - david1a21@users.noreply.github.com
-        notify:
-          success: true
-          failure: true
+      - "*.ipa"
