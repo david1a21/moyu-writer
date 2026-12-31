@@ -75,14 +75,15 @@ def main():
 
     if "Sources/moyu" in text:
         print("[patch-ios] project.yml 已引用 Sources/moyu，无需改动")
-        return 0
+        return regenerate()
+
 
     # 判断 sources 是不是目录级（列了目录而没列具体文件）
     dir_level = bool(re.search(r"-\s*path:\s*Sources\s*$", text, re.M)) and ".swift" not in text
 
     if dir_level:
-        print("[patch-ios] sources 为目录级，新文件会被自动纳入编译")
-        return 0
+        print("[patch-ios] sources 为目录级，重建工程即可纳入新文件")
+        return regenerate()
 
     # 逐文件列举：在 sources 列表末尾补一条目录
     m = re.search(r"^(\s*)sources:\s*$", text, re.M)
@@ -95,6 +96,45 @@ def main():
     text = text[:insert_at] + "\n" + item_indent + "- path: Sources/moyu" + text[insert_at:]
     yml.write_text(text, encoding="utf-8")
     print("[patch-ios] 已在 project.yml 的 sources 中追加 Sources/moyu")
+    return 0
+
+
+def regenerate():
+    """关键：xcodegen 只在 init 时跑过一次，之后新增的源文件不在 pbxproj 里。
+    这里重新生成，并强制校验原生栏确实进入了编译列表。"""
+    import shutil
+    import subprocess
+
+    if not shutil.which("xcodegen"):
+        print("[patch-ios] 没有 xcodegen（本地环境正常），跳过重建")
+        return 0
+
+    r = subprocess.run(["xcodegen", "generate"], cwd=str(GEN),
+                       capture_output=True, text=True)
+    out = (r.stdout or "")[-1500:]
+    err = (r.stderr or "")[-1500:]
+    if out.strip():
+        print(out)
+    if err.strip():
+        print(err)
+    if r.returncode != 0:
+        print("[patch-ios] 错误：xcodegen 重建失败")
+        return 1
+
+    pbx = GEN / "writer.xcodeproj" / "project.pbxproj"
+    if pbx.exists():
+        body = pbx.read_text(encoding="utf-8", errors="ignore")
+        has_swift = "MoyuNativeChrome.swift" in body
+        has_boot = "moyu_boot.m" in body
+        print("[patch-ios] pbxproj 收录 MoyuNativeChrome.swift=%s moyu_boot.m=%s" % (has_swift, has_boot))
+        if not (has_swift and has_boot):
+            print("[patch-ios] 错误：原生栏源码未进入编译列表，构建会得到没有玻璃的包")
+            return 1
+    else:
+        print("[patch-ios] 错误：找不到 pbxproj")
+        return 1
+
+    print("[patch-ios] 工程已重建，原生栏进入编译列表")
     return 0
 
 

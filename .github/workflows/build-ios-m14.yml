@@ -48,6 +48,18 @@ jobs:
           npx tauri ios build --help || true
           npx tauri ios build --no-sign
 
+      - name: Verify native chrome compiled in
+        run: |
+          set -e
+          BIN=$(find src-tauri/gen/apple -type f -name "Inkwell" -perm -111 | head -1)
+          echo "binary: $BIN"
+          COUNT=$(strings -a "$BIN" | grep -c "MoyuNativeChrome" || true)
+          echo "MoyuNativeChrome 符号出现次数: $COUNT"
+          if [ "$COUNT" -lt 1 ]; then
+            echo "原生栏没有编进二进制，终止"
+            exit 1
+          fi
+
       - name: Package ipa
         run: |
           set -e

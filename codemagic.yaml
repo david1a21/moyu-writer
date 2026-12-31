@@ -57,6 +57,15 @@ workflows:
           set -e
           npx tauri ios build --no-sign
 
+      - name: Verify native chrome compiled in
+        script: |
+          set -e
+          BIN=$(find src-tauri/gen/apple -type f -name "Inkwell" -perm -111 | head -1)
+          echo "binary: $BIN"
+          COUNT=$(strings -a "$BIN" | grep -c "MoyuNativeChrome" || true)
+          echo "MoyuNativeChrome 符号出现次数: $COUNT"
+          test "$COUNT" -ge 1
+
       - name: Package ipa
         script: |
           set -e
