@@ -1,0 +1,90 @@
+# 墨屿写作 · iOS 未签名 IPA（原生液态玻璃壳）
+# 在 Codemagic 网页端 Add application → 选本仓库 → 选择 "codemagic.yaml" 即可
+workflows:
+  ios-native-glass:
+    name: Inkwell iOS · native glass
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest          # 需要 26.x 才有 UIGlassEffect，脚本会打印实际版本
+      node: 22
+      java: 17
+      cocoapods: default
+      vars:
+        RUST_TARGET: aarch64-apple-ios
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Toolchain info
+        script: |
+          set -e
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphone || true
+          echo "Xcode 版本必须 >= 26 才能拿到 UIGlassEffect"
+
+      - name: Rust target
+        script: |
+          set -e
+          rustup target add aarch64-apple-ios || true
+          rustc --version
+
+      - name: Install Tauri CLI
+        script: |
+          set -e
+          npm install -D @tauri-apps/cli@latest
+          npx tauri --version
+
+      - name: Init iOS project
+        script: |
+          set -e
+          npx tauri ios init --ci
+
+      - name: Inject native glass chrome
+        script: |
+          set -e
+          python3 resources/patch-ios.py
+          test -f src-tauri/gen/apple/Sources/moyu/MoyuNativeChrome.swift
+          test -f src-tauri/gen/apple/Sources/moyu/moyu_boot.m
+          echo "--- 原生栏源码已就位 ---"
+          grep -c "UIGlassEffect" src-tauri/gen/apple/Sources/moyu/MoyuNativeChrome.swift
+
+      - name: Build unsigned app
+        script: |
+          set -e
+          npx tauri ios build --no-sign
+
+      - name: Package ipa
+        script: |
+          set -e
+          cd src-tauri/gen/apple
+          APP=$(find . -name "*.app" -maxdepth 6 | head -1)
+          echo "app: $APP"
+          OUT="$CM_BUILD_DIR/Inkwell-iOS-unsigned.ipa"
+          BUILT=$(find . -name "*.ipa" -maxdepth 5 | head -1)
+          echo "CLI 产物: ${BUILT:-无}"
+          if [ -n "$BUILT" ]; then
+            cp "$BUILT" "$OUT"
+          else
+            rm -rf ipa && mkdir -p ipa/Payload
+            cp -R "$APP" ipa/Payload/
+            ( cd ipa && zip -qry "$OUT" Payload )
+          fi
+          echo "--- ipa 结构 ---"
+          unzip -l "$OUT" | head -12
+          ls -lh "$OUT"
+
+    artifacts:
+      - Inkwell-iOS-unsigned.ipa
+      - src-tauri/gen/apple/Inkwell-iOS-unsigned.ipa
+
+    publishing:
+      email:
+        recipients:
+          - david1a21@users.noreply.github.com
+        notify:
+          success: true
+          failure: true
