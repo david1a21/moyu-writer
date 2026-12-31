@@ -247,6 +247,9 @@ final class MoyuNativeChrome: NSObject {
             bh
         ])
         bottomBar = bottom
+        // 底部导航交还网页：网页底栏有全部入口（写作/设定/灵感/数据…），
+        // 原生底栏只有 5 项，会吃掉功能入口，所以这里保持隐藏。
+        bottom.isHidden = true
 
         let bar = UIStackView()
         bar.axis = .horizontal
@@ -434,7 +437,7 @@ final class MoyuNativeChrome: NSObject {
         // 写作页：返回按钮出现，顶栏收成一条；底栏让给网页标点栏
         backButton?.isHidden = !isWrite
         moreButton?.menu = buildMenu(for: v)
-        bottomBar?.isHidden = isWrite
+        bottomBar?.isHidden = true
         let mapped: String
         if v == "book" { mapped = "shelf" }
         else if v == "world" || v == "sync" { mapped = "" }

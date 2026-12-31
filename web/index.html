@@ -1694,9 +1694,8 @@ html, body { -webkit-font-smoothing: antialiased; }
 }
 
 /* ---------- 5.5 iOS 原生栏接管（顶栏/底栏由 UIKit + UIGlassEffect 画，网页让位） ---------- */
-body.native-chrome .topbar,
-body.native-chrome .shelf-tabs,
-body.native-chrome .bk-tabs { display: none !important; }
+/* 只接管顶栏；底部标签栏留给网页（原生底栏只有 5 项，会吃掉功能入口） */
+body.native-chrome .topbar { display: none !important; }
 body.native-chrome .app {
   top: var(--native-top-h, 0px) !important;
   height: calc(var(--app-h, 100%) - var(--native-top-h, 0px) - var(--native-bottom-h, 0px)) !important;

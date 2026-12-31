@@ -9,14 +9,18 @@ __attribute__((constructor))
 static void moyu_native_boot(void) {
     if (@available(iOS 13.0, *)) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            Class app = NSClassFromString(@"MoyuNativeApp");
-            SEL launch = NSSelectorFromString(@"launch");
-            if (app && [app respondsToSelector:launch]) {
-                ((void (*)(id, SEL))objc_msgSend)((id)app, launch);
-                NSLog(@"[MoyuNative] 原生界面已接管");
-                return;
+            // 原生重写版（MoyuNativeApp）功能尚未补齐，默认不启动，避免砍掉封面工坊/
+            // 调墨盘/设定库/同步/导出等功能。若要试原生界面，把下方开关改成 1 重新打包。
+            BOOL useNativeRewrite = NO;
+            if (useNativeRewrite) {
+                Class app = NSClassFromString(@"MoyuNativeApp");
+                SEL launch = NSSelectorFromString(@"launch");
+                if (app && [app respondsToSelector:launch]) {
+                    ((void (*)(id, SEL))objc_msgSend)((id)app, launch);
+                    NSLog(@"[MoyuNative] 原生界面已接管");
+                    return;
+                }
             }
-            NSLog(@"[MoyuNative] MoyuNativeApp 未找到，回退一代原生栏");
             Class chrome = NSClassFromString(@"MoyuNativeChrome");
             SEL boot = NSSelectorFromString(@"boot");
             if (chrome && [chrome respondsToSelector:boot]) {
