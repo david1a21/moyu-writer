@@ -1693,6 +1693,30 @@ html, body { -webkit-font-smoothing: antialiased; }
   .navtab { padding: 8px 9px; }
 }
 
+/* ---------- 5.5 iOS 原生栏接管（顶栏/底栏由 UIKit + UIGlassEffect 画，网页让位） ---------- */
+body.native-chrome .topbar,
+body.native-chrome .shelf-tabs,
+body.native-chrome .bk-tabs { display: none !important; }
+body.native-chrome .app {
+  top: var(--native-top-h, 0px) !important;
+  height: calc(var(--app-h, 100%) - var(--native-top-h, 0px) - var(--native-bottom-h, 0px)) !important;
+}
+/* 原生底栏隐藏时（写作业），网页自己的标点栏要贴底 */
+body.native-chrome.native-no-bottom .rd-bar { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- 5.6 原生顶栏用的搜索浮层 ---------- */
+.ns-sheet{position:fixed;inset:0;z-index:900;background:color-mix(in srgb,var(--bg) 72%,transparent);
+  backdrop-filter:blur(10px);display:none;align-items:flex-start;justify-content:center;padding:14px}
+.ns-sheet.on{display:flex}
+.ns-box{width:100%;max-width:560px;background:var(--surface);border:1px solid var(--line);
+  border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);overflow:hidden;animation:up .28s var(--ease) both}
+.ns-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.ns-head input{flex:1;min-width:0;background:var(--surface2);border:1px solid var(--line);border-radius:10px;
+  padding:9px 12px;color:var(--text);font-size:14px;outline:none}
+.ns-head input:focus{border-color:color-mix(in srgb,var(--brand) 50%,var(--line))}
+.ns-close{flex:none;border:0;background:transparent;color:var(--brand);font-size:13.5px;font-weight:600;padding:8px 4px}
+.ns-list{max-height:min(58vh,440px);overflow:auto;padding:6px}
+
 /* ---------- 6. 写作页：正文居中，不靠左 ---------- */
 /* 编辑列必须占满剩余空间；正文自己用 .paper-scroll 居中，这里不要再限宽 */
 .editor-col { max-width: none !important; }
@@ -2059,6 +2083,69 @@ function renderChrome(){
     <div class="txt"><b>${fmt(today())} 字</b><small>今日目标 ${fmt(S.settings.target)}</small></div>`;
   document.documentElement.dataset.theme=S.settings.theme;
 }
+
+/* ---------- iOS 原生栏桥 ---------- */
+function renderNativeSearch(q){
+  const list=document.getElementById('nsList'); if(!list) return;
+  q=(q||'').trim().toLowerCase();
+  if(!q){ list.innerHTML='<div class="sr"><span>输入关键词，搜书名或正文</span></div>'; return; }
+  const out=[];
+  S.books.forEach(b=>{
+    if(b.title.toLowerCase().includes(q)) out.push({t:b.title,s:'作品 · '+b.chapters.length+' 章',act:'open-book',id:b.id,icon:'book'});
+    b.chapters.forEach(c=>{
+      if(c.title.toLowerCase().includes(q)||c.content.toLowerCase().includes(q)){
+        const i=c.content.toLowerCase().indexOf(q);
+        const sn=i>=0?'…'+c.content.slice(Math.max(0,i-18),i+34).replace(/\n/g,' ')+'…':'章节 · '+fmt(words(c.content))+' 字';
+        out.push({t:c.title,s:b.title+' · '+sn,act:'jump',id:b.id,ch:c.id,icon:'file'});
+      }});
+  });
+  list.innerHTML=out.slice(0,20).map(r=>`<div class="sr" data-act="${r.act}" data-id="${r.id}" ${r.ch?`data-ch="${r.ch}"`:''}>
+    ${ic(r.icon,15)}<div style="min-width:0"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div></div>`).join('')
+    ||'<div class="sr"><span>没有找到相关内容</span></div>';
+}
+function closeNativeSearch(){
+  const sh=document.getElementById('nsSheet'); if(sh) sh.classList.remove('on');
+  const i=document.getElementById('nsInput'); if(i) i.blur();
+}
+function openNativeSearch(){
+  let sh=document.getElementById('nsSheet');
+  if(!sh){
+    sh=document.createElement('div'); sh.id='nsSheet'; sh.className='ns-sheet';
+    sh.innerHTML='<div class="ns-box"><div class="ns-head"><input id="nsInput" placeholder="搜索书名或正文" autocomplete="off"><button class="ns-close" id="nsClose">取消</button></div><div class="ns-list" id="nsList"></div></div>';
+    document.body.appendChild(sh);
+    sh.addEventListener('click',e=>{ if(e.target===sh) closeNativeSearch(); });
+    document.getElementById('nsClose').onclick=closeNativeSearch;
+    document.getElementById('nsInput').addEventListener('input',e=>renderNativeSearch(e.target.value));
+    document.getElementById('nsList').addEventListener('click',e=>{
+      const r=e.target.closest('.sr[data-act]'); if(!r) return;
+      setTimeout(closeNativeSearch,60);
+    });
+  }
+  sh.classList.add('on');
+  renderNativeSearch('');
+  setTimeout(()=>{ const i=document.getElementById('nsInput'); if(i) i.focus(); },140);
+}
+window.__moyuSearch = openNativeSearch;
+
+window.__moyuSetView = function(v){ try{ go(v) }catch(e){} };
+window.__moyuApplyNative = function(){
+  if(!window.__MOYU_NATIVE_CHROME) return;
+  const t=Math.max(0,Math.round(window.__MOYU_NATIVE_TOP||0));
+  const b=Math.max(0,Math.round(window.__MOYU_NATIVE_BOT||0));
+  /* 原生栏没真正占位时立刻退回网页顶栏，绝不留下无导航的页面 */
+  if(t<40){ document.body.classList.remove('native-chrome'); return; }
+  document.body.classList.add('native-chrome');
+  const r=document.documentElement.style;
+  r.setProperty('--native-top-h',t+'px');
+  r.setProperty('--native-bottom-h',b+'px');
+  document.body.classList.toggle('native-no-bottom', b<8);
+  if(typeof syncViewport==='function') syncViewport();
+  const fab=document.getElementById('fab');
+  if(fab) fab.style.bottom='';
+};
+window.__moyuView='shelf';
+try{ window.__moyuApplyNative(); }catch(e){}
+
 function go(v){
   if(!VIEWS.includes(v))v='shelf';
   closeInk(false);closeDeck();closeMoLing();
@@ -2080,6 +2167,7 @@ function renderAll(){
   document.body.classList.toggle('tabbed',['shelf','world','ideas','stats','mine','sync'].includes(S.ui.view));
   document.body.classList.toggle('ruled-view',S.ui.view==='write'&&S.settings.pageMode==='ruled');
   applyEditStyle();
+  window.__moyuView=S.ui.view;
 }
 function closeDrawers(){
   document.getElementById('side').classList.remove('open');
@@ -5286,6 +5374,16 @@ function safeInsetBottom(){
   return Math.round(p.getBoundingClientRect().height)||0;
 }
 function syncViewport(){
+  /* iOS 原生顶/底栏已吃掉安全区，网页按满屏算，让位交给 CSS */
+  if(window.__MOYU_NATIVE_CHROME){
+    const r0=document.documentElement.style;
+    const ih=Math.round(window.innerHeight);
+    r0.setProperty('--app-h',ih+'px'); r0.setProperty('--app-top','0px');
+    const vv0=window.visualViewport;
+    const cov=vv0?Math.max(0,ih-Math.round(vv0.height)):0;
+    document.body.classList.toggle('kb-open',cov>110);
+    return;
+  }
   const vv=window.visualViewport;
   const sat=safeInsetTop();
   const sb=safeInsetBottom();

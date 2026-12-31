@@ -28,6 +28,17 @@ jobs:
       - name: Init iOS project
         run: npx tauri ios init --ci
 
+      - name: Inject native glass chrome
+        run: |
+          python3 resources/patch-ios.py
+          echo "--- 注入后的启动调用 ---"
+          grep -n "MoyuNativeChrome.install\|moyu-native-chrome begin" $(find src-tauri/gen/apple -name AppDelegate.swift | head -1) || true
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | head -20
+
       - name: Build unsigned app
         run: |
           set -e
