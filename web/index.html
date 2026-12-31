@@ -1891,6 +1891,71 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 /* ==================== 数据 ==================== */
 const KEY='inkwell_studio_v1';
+/* ================= 原生层数据桥（MoyuNative 2.0） ================= */
+window.__moyuAPI = {
+  snapshot(){
+    const books=(S.books||[]).map(b=>({id:b.id,title:b.title,author:b.author||'',guide:!!b.guide,
+      cover:b.cover||0,updatedAt:b.updatedAt||0,chapters:(b.chapters||[]).length,
+      words:(b.chapters||[]).reduce((n,c)=>n+words(c.content),0)}));
+    const total=books.reduce((n,b)=>n+b.words,0);
+    return JSON.stringify({books,today:today(),streak:streak(),total,activeBookId:S.activeBookId});
+  },
+  book(id){
+    const b=S.books.find(x=>x.id===id); if(!b) return '{}';
+    return JSON.stringify({id:b.id,title:b.title,author:b.author||'',guide:!!b.guide,
+      chapters:(b.chapters||[]).map(c=>({id:c.id,title:c.title,words:words(c.content),updatedAt:c.updatedAt||0}))});
+  },
+  chapter(bid,cid){
+    const b=S.books.find(x=>x.id===bid), c=b&&(b.chapters||[]).find(y=>y.id===cid);
+    if(!c) return '{}';
+    return JSON.stringify({id:c.id,title:c.title,content:c.content||'',words:words(c.content)});
+  },
+  setContent(bid,cid,text){
+    const b=S.books.find(x=>x.id===bid), c=b&&(b.chapters||[]).find(y=>y.id===cid);
+    if(!c) return 'fail';
+    const before=words(c.content), after=words(text);
+    c.content=text; c.updatedAt=Date.now(); if(b) b.updatedAt=Date.now();
+    if(after>before){ S.stats[dstr(0)]=(S.stats[dstr(0)]||0)+(after-before); }
+    S.rev=(S.rev||0)+1; persist();
+    return 'ok';
+  },
+  setTitle(bid,cid,title){
+    const b=S.books.find(x=>x.id===bid), c=b&&(b.chapters||[]).find(y=>y.id===cid);
+    if(!c) return 'fail';
+    c.title=title; c.updatedAt=Date.now(); if(b) b.updatedAt=Date.now(); persist(); return 'ok';
+  },
+  addBook(title){
+    const b={id:uid(),title:(title||'未命名作品'),author:'',desc:'',cover:Math.floor(Math.random()*6),
+      target:0,createdAt:Date.now(),updatedAt:Date.now(),volumes:[],outline:'',chars:[],ideas:[],notes:[],
+      chapters:[{id:uid(),volumeId:null,title:'第一章',content:'',updatedAt:Date.now(),card:{status:'draft',goal:'',points:''}}]};
+    S.books.unshift(b); S.activeBookId=b.id; S.activeChapterId=b.chapters[0].id; persist(); return b.id;
+  },
+  addChapter(bid){
+    const b=S.books.find(x=>x.id===bid); if(!b) return '';
+    const c={id:uid(),volumeId:null,title:'第'+(b.chapters.length+1)+'章',content:'',updatedAt:Date.now(),
+      card:{status:'draft',goal:'',points:''}};
+    b.chapters.push(c); b.updatedAt=Date.now(); persist(); return c.id;
+  },
+  ideas(){
+    return JSON.stringify((S.ideas||[]).map(i=>({id:i.id,text:i.text||i.body||'',
+      tag:i.tag||'',at:i.createdAt||i.at||0})));
+  },
+  addIdea(text){
+    S.ideas=S.ideas||[]; S.ideas.unshift({id:uid(),text:text,tag:'',createdAt:Date.now()}); persist(); return 'ok';
+  },
+  delIdea(id){ S.ideas=(S.ideas||[]).filter(i=>i.id!==id); persist(); return 'ok'; },
+  theme(){
+    const t=document.documentElement.getAttribute('data-theme')||'night';
+    return t;
+  },
+  setTheme(t){
+    document.documentElement.setAttribute('data-theme',t);
+    if(S.settings) S.settings.theme=t;
+    try{persist()}catch(e){} return t;
+  },
+  apply(js){ try{ eval(js); return 'ok' }catch(e){ return 'err:'+e.message } }
+};
+
 const COVERS=[
  'linear-gradient(140deg,#5B6CF9,#8C7BF7 55%,#C39BFF)',
  'linear-gradient(140deg,#F5A06B,#EE7A7A 60%,#C75D86)',

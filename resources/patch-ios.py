@@ -17,6 +17,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GEN = ROOT / "src-tauri" / "gen" / "apple"
 SRC_SWIFT = ROOT / "src-tauri" / "ios" / "MoyuNativeChrome.swift"
+SRC_APP = ROOT / "src-tauri" / "ios" / "MoyuNativeApp.swift"
 SRC_BOOT = ROOT / "src-tauri" / "ios" / "moyu_boot.m"
 
 
@@ -43,6 +44,7 @@ def main():
     out = GEN / "Sources" / "moyu"
     out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SRC_SWIFT, out / "MoyuNativeChrome.swift")
+    shutil.copyfile(SRC_APP, out / "MoyuNativeApp.swift")
     shutil.copyfile(SRC_BOOT, out / "moyu_boot.m")
     print("[patch-ios] 已写入 %s" % out.relative_to(GEN))
 
@@ -125,9 +127,10 @@ def regenerate():
     if pbx.exists():
         body = pbx.read_text(encoding="utf-8", errors="ignore")
         has_swift = "MoyuNativeChrome.swift" in body
+        has_app = "MoyuNativeApp.swift" in body
         has_boot = "moyu_boot.m" in body
-        print("[patch-ios] pbxproj 收录 MoyuNativeChrome.swift=%s moyu_boot.m=%s" % (has_swift, has_boot))
-        if not (has_swift and has_boot):
+        print("[patch-ios] pbxproj 收录 Chrome=%s App=%s boot=%s" % (has_swift, has_app, has_boot))
+        if not (has_swift and has_app and has_boot):
             print("[patch-ios] 错误：原生栏源码未进入编译列表，构建会得到没有玻璃的包")
             return 1
     else:

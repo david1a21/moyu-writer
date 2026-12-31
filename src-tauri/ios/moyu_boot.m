@@ -1,4 +1,4 @@
-// ===== moyu-native-chrome boot =====
+// ===== moyu native boot（第 2 代：全原生界面）=====
 // 用 ObjC constructor 做启动钩子：不依赖 Tauri 的 AppDelegate 结构，
 // 链接进 App 后进程启动即执行，把安装工作丢回主线程。
 #import <Foundation/Foundation.h>
@@ -6,21 +6,23 @@
 #import <objc/message.h>
 
 __attribute__((constructor))
-static void moyu_native_chrome_boot(void) {
-    Class cls = NSClassFromString(@"MoyuNativeChrome");
-    if (!cls) {
-        NSLog(@"[MoyuChrome] class not found");
-        return;
-    }
-    SEL sel = NSSelectorFromString(@"boot");
-    if (![cls respondsToSelector:sel]) {
-        NSLog(@"[MoyuChrome] boot not found");
-        return;
-    }
-    if (@available(iOS 10.0, *)) {
+static void moyu_native_boot(void) {
+    if (@available(iOS 13.0, *)) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            ((void (*)(id, SEL))objc_msgSend)((id)cls, sel);
+            Class app = NSClassFromString(@"MoyuNativeApp");
+            SEL launch = NSSelectorFromString(@"launch");
+            if (app && [app respondsToSelector:launch]) {
+                ((void (*)(id, SEL))objc_msgSend)((id)app, launch);
+                NSLog(@"[MoyuNative] 原生界面已接管");
+                return;
+            }
+            NSLog(@"[MoyuNative] MoyuNativeApp 未找到，回退一代原生栏");
+            Class chrome = NSClassFromString(@"MoyuNativeChrome");
+            SEL boot = NSSelectorFromString(@"boot");
+            if (chrome && [chrome respondsToSelector:boot]) {
+                ((void (*)(id, SEL))objc_msgSend)((id)chrome, boot);
+            }
         });
     }
 }
-// ===== moyu-native-chrome boot end =====
+// ===== moyu native boot end =====
