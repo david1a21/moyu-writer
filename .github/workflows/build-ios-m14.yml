@@ -6,7 +6,7 @@ on:
 jobs:
   ios:
     name: iOS unsigned app on macos-14
-    runs-on: macos-15
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
@@ -31,8 +31,11 @@ jobs:
       - name: Inject native glass chrome
         run: |
           python3 resources/patch-ios.py
-          echo "--- 注入后的启动调用 ---"
-          grep -n "MoyuNativeChrome.install\|moyu-native-chrome begin" $(find src-tauri/gen/apple -name AppDelegate.swift | head -1) || true
+          echo "--- 校验注入 ---"
+          test -f src-tauri/gen/apple/Sources/moyu/MoyuNativeChrome.swift || (echo "原生栏源码缺失"; exit 1)
+          test -f src-tauri/gen/apple/Sources/moyu/moyu_boot.m || (echo "启动钩子缺失"; exit 1)
+          grep -c "UIGlassEffect" src-tauri/gen/apple/Sources/moyu/MoyuNativeChrome.swift
+          echo "注入完成" 
 
       - name: Toolchain info
         run: |

@@ -71,6 +71,7 @@ final class MoyuTabItem: UIControl {
 }
 
 // MARK: - 主体
+@objc(MoyuNativeChrome)
 final class MoyuNativeChrome: NSObject {
     static let shared = MoyuNativeChrome()
     static let brand = UIColor(red: 0.47, green: 0.40, blue: 0.95, alpha: 1.0)
@@ -89,6 +90,17 @@ final class MoyuNativeChrome: NSObject {
     private var lastView = ""
     private var lastTheme = ""
     private var lastReport = ""
+
+    @objc static func boot() {
+        MoyuNativeChrome.shared.installIfNeeded()
+    }
+
+    private func installIfNeeded() {
+        if installed { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            MoyuNativeChrome.shared.attach(retries: 14)
+        }
+    }
 
     @objc static func install() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
