@@ -145,9 +145,10 @@ final class BookVC: UIViewController, UITableViewDataSource, UITableViewDelegate
     func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { chapters.count }
 
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
-        let c = t.dequeueReusableCell(withIdentifier: ChapterRow.id, for: ip)
-        if let r = c as? ChapterRow, ip.row < chapters.count { r.bind(index: ip.row, chapter: chapters[ip.row]) }
-        return r ?? c
+        let cell = t.dequeueReusableCell(withIdentifier: ChapterRow.id, for: ip)
+        guard let row = cell as? ChapterRow else { return cell }
+        if ip.row < chapters.count { row.bind(index: ip.row, chapter: chapters[ip.row]) }
+        return row
     }
 
     func tableView(_ t: UITableView, didSelectRowAt ip: IndexPath) {
@@ -178,7 +179,8 @@ final class BookVC: UIViewController, UITableViewDataSource, UITableViewDelegate
         guard ip.row < chapters.count else { return nil }
         let c = chapters[ip.row]
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            UIAction(title: "重命名", image: icon("pencil")) { _ in self?.rename(c) }
+            let rename = UIAction(title: "重命名", image: icon("pencil")) { _ in self?.rename(c) }
+            return UIMenu(title: "", children: [rename])
         }
     }
 
