@@ -95,6 +95,7 @@ final class MoyuNativeChrome: NSObject {
     private var lastReport = ""
 
     @objc static func boot() {
+        if true { return }  // 第 3 代改为独立原生软件，旧的玻璃栏外壳不再启用
         MoyuNativeChrome.shared.installIfNeeded()
     }
 

@@ -47,10 +47,10 @@ workflows:
         script: |
           set -e
           python3 resources/patch-ios.py
-          test -f src-tauri/gen/apple/Sources/moyu/MoyuNativeApp.swift
+          test -f src-tauri/gen/apple/Sources/moyu/MoyuRoot.swift
           test -f src-tauri/gen/apple/Sources/moyu/moyu_boot.m
           echo "--- 原生栏源码已就位 ---"
-          grep -c "MoyuRootVC" src-tauri/gen/apple/Sources/moyu/MoyuNativeApp.swift
+          grep -c "MoyuRootVC" src-tauri/gen/apple/Sources/moyu/MoyuRoot.swift
 
       - name: Build unsigned app
         script: |
@@ -62,8 +62,8 @@ workflows:
           set -e
           BIN=$(find src-tauri/gen/apple -type f -name "Inkwell" -perm -111 | head -1)
           echo "binary: $BIN"
-          COUNT=$(strings -a "$BIN" | grep -c "MoyuNativeApp" || true)
-          echo "MoyuNativeApp 符号出现次数: $COUNT"
+          COUNT=$(strings -a "$BIN" | grep -c "MoyuStore" || true)
+          echo "MoyuStore 符号出现次数: $COUNT"
           test "$COUNT" -ge 1
 
       - name: Package ipa

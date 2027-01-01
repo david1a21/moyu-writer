@@ -32,9 +32,9 @@ jobs:
         run: |
           python3 resources/patch-ios.py
           echo "--- 校验注入 ---"
-          test -f src-tauri/gen/apple/Sources/moyu/MoyuNativeApp.swift || (echo "原生界面源码缺失"; exit 1)
+          test -f src-tauri/gen/apple/Sources/moyu/MoyuRoot.swift || (echo "原生界面源码缺失"; exit 1)
           test -f src-tauri/gen/apple/Sources/moyu/moyu_boot.m || (echo "启动钩子缺失"; exit 1)
-          grep -c "MoyuRootVC" src-tauri/gen/apple/Sources/moyu/MoyuNativeApp.swift
+          grep -c "MoyuRootVC" src-tauri/gen/apple/Sources/moyu/MoyuRoot.swift
           echo "注入完成" 
 
       - name: Toolchain info
@@ -53,8 +53,8 @@ jobs:
           set -e
           BIN=$(find src-tauri/gen/apple -type f -name "Inkwell" -perm -111 | head -1)
           echo "binary: $BIN"
-          COUNT=$(strings -a "$BIN" | grep -c "MoyuNativeApp" || true)
-          echo "MoyuNativeApp 符号出现次数: $COUNT"
+          COUNT=$(strings -a "$BIN" | grep -c "MoyuStore" || true)
+          echo "MoyuStore 符号出现次数: $COUNT"
           if [ "$COUNT" -lt 1 ]; then
             echo "原生界面没有编进二进制，终止"
             exit 1

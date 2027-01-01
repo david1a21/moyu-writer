@@ -9,9 +9,9 @@ __attribute__((constructor))
 static void moyu_native_boot(void) {
     if (@available(iOS 13.0, *)) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            // 原生重写版（MoyuNativeApp）功能尚未补齐，默认不启动，避免砍掉封面工坊/
-            // 调墨盘/设定库/同步/导出等功能。若要试原生界面，把下方开关改成 1 重新打包。
-            BOOL useNativeRewrite = NO;
+            // 第 3 代：独立原生软件。数据自己存（Documents/moyu-store.json），
+            // 界面全部 UIKit 绘制，网页只在首次启动时被读一次旧数据，之后完全不用。
+            BOOL useNativeRewrite = YES;
             if (useNativeRewrite) {
                 Class app = NSClassFromString(@"MoyuNativeApp");
                 SEL launch = NSSelectorFromString(@"launch");
